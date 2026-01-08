@@ -1,0 +1,29 @@
+{
+  "name": "packing-capture-final",
+  "version": "1.0.0",
+  "description": "Packing Capture FINAL, auto capture foto/video + auto rename + folder per tanggal di D:",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^30.0.0",
+    "electron-builder": "^24.6.0"
+  },
+  "build": {
+    "appId": "com.yourcompany.packingcapture",
+    "productName": "Packing Capture FINAL",
+    "win": {
+      "target": "nsis",
+      "icon": "logo.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

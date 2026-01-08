@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Packing Capture FINAL</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Segoe UI,Arial,sans-serif;background:#f4f6f9;padding:20px}
+.box{max-width:900px;margin:auto;background:#fff;padding:22px;border-radius:16px;box-shadow:0 14px 34px rgba(0,0,0,.18)}
+h3{text-align:center;margin:0 0 14px}
+input{width:100%;padding:16px;font-size:22px;border-radius:12px;border:1px solid #ccc;margin-bottom:12px}
+video{width:100%;border-radius:16px;background:#000}
+#notif{margin-top:14px;font-weight:bold;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="box">
+<h3>📦 PACKING CAPTURE FINAL</h3>
+<input id="resi" placeholder="SCAN NO RESI" autofocus>
+<video id="video" autoplay muted playsinline></video>
+<canvas id="canvas" style="display:none"></canvas>
+<div id="notif"></div>
+</div>
+
+<script>
+const WIDTH=1920, HEIGHT=1080, FPS=30, VIDEO_DURATION=12000;
+let stream, recorder, chunks=[], processing=false, isRecording=false;
+
+const video=document.getElementById('video');
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+const resi=document.getElementById('resi');
+const notif=document.getElementById('notif');
+
+const fs = require('fs');
+const path = require('path');
+
+/* ================= CAMERA ================= */
+navigator.mediaDevices.getUserMedia({
+    video: { width: {ideal: WIDTH}, height: {ideal: HEIGHT}, frameRate: {ideal: FPS} },
+    audio: false
+}).then(s=>{
+    stream=s; video.srcObject=s;
+    video.onloadedmetadata=()=>{
+        const dpr=window.devicePixelRatio||1;
+        canvas.width=WIDTH*dpr; canvas.height=HEIGHT*dpr; ctx.scale(dpr,dpr);
+        notif.innerText="🟢 Kamera siap";
+        drawLoop();
+    };
+}).catch(err=>{
+    notif.innerText="❌ Kamera gagal diakses: "+err;
+});
+
+/* ================= DRAW LOOP ================= */
+function drawLoop(){
+    ctx.drawImage(video,0,0,WIDTH,HEIGHT);
+    const barH=90;
+    ctx.fillStyle="rgba(0,0,0,0.75)";
+    ctx.fillRect(0,HEIGHT-barH,WIDTH,barH);
+    ctx.fillStyle="#fff";
+    ctx.font="bold 44px Arial";
+    ctx.textBaseline="middle";
+    ctx.fillText(`${resi.value} | ${new Date().toLocaleString('id-ID')}`,30,HEIGHT-barH/2);
+    requestAnimationFrame(drawLoop);
+}
+
+/* ================= FLOW AUTO ================= */
+// Auto start flow setiap ada input resi baru
+resi.addEventListener('input', () => {
+    if(resi.value.length >= 3 && !processing) startFlow();
+});
+
+function startFlow(){
+    processing=true;
+    notif.innerText="📸 Foto barang"; capturePhoto('ITEM');
+    setTimeout(()=>{ notif.innerText="🎥 Rekam video packing"; startRecord(); },500);
+    setTimeout(stopRecord, VIDEO_DURATION+500);
+    setTimeout(()=>{ notif.innerText="📸 Foto packed + resi"; capturePhoto('PACKED'); }, VIDEO_DURATION+1000);
+    setTimeout(()=>{ notif.innerText="✅ Selesai"; reset(); }, VIDEO_DURATION+1500);
+}
+
+/* ================= FOTO ================= */
+function capturePhoto(type){
+    canvas.toBlob(blob=>{
+        const folderName = path.join('D:\\PackingCapture', new Date().toISOString().slice(0,10));
+        if(!fs.existsSync(folderName)) fs.mkdirSync(folderName, {recursive:true});
+        const fileName = `${resi.value}_${type}_${Date.now()}.jpg`;
+        const filePath = path.join(folderName,fileName);
+        const reader = new FileReader();
+        reader.onload = ()=> fs.writeFileSync(filePath, Buffer.from(new Uint8Array(reader.result)));
+        reader.readAsArrayBuffer(blob);
+    },'image/jpeg',1.0);
+}
+
+/* ================= VIDEO ================= */
+function startRecord(){
+    if(isRecording) return;
+    const canvasStream=canvas.captureStream(FPS);
+    recorder=new MediaRecorder(canvasStream,{mimeType:'video/webm;codecs=vp9',videoBitsPerSecond:12000000});
+    chunks=[]; recorder.ondataavailable=e=>chunks.push(e.data); recorder.start(); isRecording=true;
+}
+
+function stopRecord(){
+    if(!isRecording) return;
+    recorder.stop();
+    recorder.onstop=saveVideo;
+}
+
+function saveVideo(){
+    const folderName = path.join('D:\\PackingCapture', new Date().toISOString().slice(0,10));
+    if(!fs.existsSync(folderName)) fs.mkdirSync(folderName, {recursive:true});
+    const fileName = `${resi.value}_VIDEO_${Date.now()}.webm`;
+    const filePath = path.join(folderName,fileName);
+    const blob = new Blob(chunks,{type:'video/webm'});
+    const reader = new FileReader();
+    reader.onload = ()=> fs.writeFileSync(filePath, Buffer.from(new Uint8Array(reader.result)));
+    reader.readAsArrayBuffer(blob);
+    isRecording=false;
+}
+
+/* ================= RESET ================= */
+function reset(){resi.value=""; processing=false; isRecording=false;}
+</script>
+</body>
+</html>
